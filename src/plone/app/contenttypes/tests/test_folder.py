@@ -117,6 +117,53 @@ class FolderViewIntegrationTest(unittest.TestCase):
         self.assertTrue(batch.has_next)
         self.assertEqual(batch.next_item_count, 2)
 
+    def test_b_start_repeated(self):
+        """A repeated b_start is a list: start at the beginning."""
+        self.request.form["b_start"] = ["10", "20"]
+        view = FolderView(self.portal, self.request)
+        self.assertEqual(view.b_start, 0)
+        self.assertEqual(view.batch().first, 0)
+
+    def test_b_start_int_list(self):
+        """b_start:int:list is a list too: start at the beginning."""
+        self.request.form["b_start"] = [10]
+        view = FolderView(self.portal, self.request)
+        self.assertEqual(view.b_start, 0)
+
+    def test_b_start_not_a_number(self):
+        self.request.form["b_start"] = "text"
+        view = FolderView(self.portal, self.request)
+        self.assertEqual(view.b_start, 0)
+
+    def test_b_start_negative(self):
+        self.request.form["b_start"] = "-5"
+        view = FolderView(self.portal, self.request)
+        self.assertEqual(view.b_start, 0)
+
+    def test_b_size_repeated(self):
+        """A repeated b_size is a list: the default size."""
+        self.request.form["b_size"] = ["5", "6"]
+        view = FolderView(self.portal, self.request)
+        self.assertEqual(view.b_size, 20)
+
+    def test_b_size_not_a_number(self):
+        self.request.form["b_size"] = "text"
+        view = FolderView(self.portal, self.request)
+        self.assertEqual(view.b_size, 20)
+
+    def test_b_size_zero(self):
+        """The batch needs at least one item per page: the default size."""
+        self.request.form["b_size"] = "0"
+        view = FolderView(self.portal, self.request)
+        self.assertEqual(view.b_size, 20)
+        self.assertEqual(view.batch().pagesize, 20)
+
+    def test_b_size_falls_back_to_limit_display(self):
+        self.request.form["b_size"] = "text"
+        self.request.form["limit_display"] = "7"
+        view = FolderView(self.portal, self.request)
+        self.assertEqual(view.b_size, 7)
+
 
 class FolderFunctionalTest(unittest.TestCase):
     layer = PLONE_APP_CONTENTTYPES_FUNCTIONAL_TESTING
@@ -219,6 +266,23 @@ class FolderViewFunctionalTest(unittest.TestCase):
             '<img src="http://nohost/plone/folder/image1/@@images',
             self.browser.contents,
         )
+
+    def test_listing_view_repeated_b_start(self):
+        """Scanners repeat b_start: the first page, not a server error."""
+        self.browser.open(self.folder_url + "/listing_view?b_start=10&b_start=20")
+        self.assertIn("Document 1", self.browser.contents)
+
+    def test_listing_view_b_start_int_list(self):
+        self.browser.open(self.folder_url + "/listing_view?b_start:int:list=10")
+        self.assertIn("Document 1", self.browser.contents)
+
+    def test_listing_view_b_start_not_a_number(self):
+        self.browser.open(self.folder_url + "/listing_view?b_start=text")
+        self.assertIn("Document 1", self.browser.contents)
+
+    def test_listing_view_b_size_zero(self):
+        self.browser.open(self.folder_url + "/listing_view?b_size=0")
+        self.assertIn("Document 1", self.browser.contents)
 
     def test_list_item_wout_title(self):
         """In content listings, if a content object has no title use it's id."""
