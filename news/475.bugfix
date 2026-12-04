@@ -1,0 +1,1 @@
+The folder and collection views use the first batch for a repeated or non-numeric `b_start`, `b_size` or `limit_display` (for example `b_start:int:list`), instead of failing with a server error. See plone/plone.app.layout#475. @jladage
