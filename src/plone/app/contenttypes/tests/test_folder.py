@@ -17,6 +17,7 @@ from plone.dexterity.interfaces import IDexterityFTI
 from plone.testing.zope import Browser
 from zope.component import createObject
 from zope.component import queryUtility
+from ZPublisher.HTTPRequest import record
 
 import unittest
 
@@ -99,21 +100,21 @@ class FolderViewIntegrationTest(unittest.TestCase):
 
         batch = view.batch()
         self.assertEqual(batch.length, 5)
-        self.assertEqual(len([item for item in batch]), 5)
+        self.assertEqual(len([*batch]), 5)
         self.assertFalse(batch.has_next)
 
         self.portal.invokeFactory("Document", "document5")
 
         batch = view.batch()
         self.assertEqual(batch.length, 6)
-        self.assertEqual(len([item for item in batch]), 6)
+        self.assertEqual(len([*batch]), 6)
         self.assertFalse(batch.has_next)
 
         self.portal.invokeFactory("Document", "document6")
 
         batch = view.batch()
         self.assertEqual(batch.length, 5)
-        self.assertEqual(len([item for item in batch]), 5)
+        self.assertEqual(len([*batch]), 5)
         self.assertTrue(batch.has_next)
         self.assertEqual(batch.next_item_count, 2)
 
@@ -163,6 +164,25 @@ class FolderViewIntegrationTest(unittest.TestCase):
         self.request.form["limit_display"] = "7"
         view = FolderView(self.portal, self.request)
         self.assertEqual(view.b_size, 7)
+
+    def test_content_filter_record(self):
+        """contentFilter.portal_type:record=Document filters the results."""
+        self.portal.invokeFactory("News Item", "newsitem")
+        self.portal.invokeFactory("Document", "document")
+        content_filter = record()
+        content_filter.portal_type = "Document"
+        self.request.form["contentFilter"] = content_filter
+        view = FolderView(self.portal, self.request)
+        view.portal_state.friendly_types = lambda: ["Document", "News Item"]
+        self.assertEqual([item.getId() for item in view.results()], ["document"])
+
+    def test_content_filter_not_a_record(self):
+        """A contentFilter that is text or a list is ignored."""
+        self.portal.invokeFactory("Document", "document")
+        for value in ("text", ["a", "b"], ["ab"]):
+            self.request.form["contentFilter"] = value
+            view = FolderView(self.portal, self.request)
+            self.assertEqual(len(view.results()), 1)
 
 
 class FolderFunctionalTest(unittest.TestCase):
@@ -283,6 +303,23 @@ class FolderViewFunctionalTest(unittest.TestCase):
     def test_listing_view_b_size_zero(self):
         self.browser.open(self.folder_url + "/listing_view?b_size=0")
         self.assertIn("Document 1", self.browser.contents)
+
+    def test_listing_view_content_filter_not_a_record(self):
+        """A contentFilter that is text or a list is ignored."""
+        self.browser.open(self.folder_url + "/listing_view?contentFilter=text")
+        self.assertIn("Document 1", self.browser.contents)
+        self.browser.open(
+            self.folder_url + "/listing_view?contentFilter=a&contentFilter=b"
+        )
+        self.assertIn("Document 1", self.browser.contents)
+
+    def test_collection_view_content_filter_not_a_record(self):
+        self.portal.invokeFactory("Collection", id="collection", title="My Collection")
+        import transaction
+
+        transaction.commit()
+        self.browser.open(self.portal_url + "/collection/view?contentFilter=text")
+        self.assertIn("My Collection", self.browser.contents)
 
     def test_list_item_wout_title(self):
         """In content listings, if a content object has no title use it's id."""

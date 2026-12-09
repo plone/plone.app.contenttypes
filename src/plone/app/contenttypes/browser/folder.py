@@ -21,6 +21,18 @@ from zope.contentprovider.interfaces import IContentProvider
 import random
 
 
+def content_filter(request):
+    """Return the contentFilter of the request as a dict.
+
+    A record (``contentFilter.portal_type:record=Document``) gives a dict.
+    Anything else, like a text or a list, gives an empty dict.
+    """
+    value = request.get("contentFilter", None)
+    if not hasattr(value, "keys"):
+        return {}
+    return dict(value)
+
+
 class FolderView(BrowserView):
     text_class = None
     _plone_view = None
@@ -78,7 +90,7 @@ class FolderView(BrowserView):
                 sequence.
         """
         # Extra filter
-        kwargs.update(self.request.get("contentFilter", {}))
+        kwargs.update(content_filter(self.request))
         if "object_provides" not in kwargs:  # object_provides is more specific
             kwargs.setdefault("portal_type", self.friendly_types)
         kwargs.setdefault("batch", True)
