@@ -9,6 +9,7 @@ from plone.base.batch import Batch
 from plone.base.interfaces import ISecuritySchema
 from plone.base.interfaces import ISiteSchema
 from plone.base.utils import safe_callable
+from plone.base.utils import safe_int
 from plone.event.interfaces import IEvent
 from plone.memoize.view import memoize
 from plone.registry.interfaces import IRegistry
@@ -18,6 +19,18 @@ from zope.component import getUtility
 from zope.contentprovider.interfaces import IContentProvider
 
 import random
+
+
+def content_filter(request):
+    """Return the contentFilter of the request as a dict.
+
+    A record (``contentFilter.portal_type:record=Document``) gives a dict.
+    Anything else, like a text or a list, gives an empty dict.
+    """
+    value = request.get("contentFilter", None)
+    if not hasattr(value, "keys"):
+        return {}
+    return dict(value)
 
 
 class FolderView(BrowserView):
@@ -52,17 +65,17 @@ class FolderView(BrowserView):
 
     @property
     def b_size(self):
-        b_size = (
-            getattr(self.request, "b_size", None)
-            or getattr(self.request, "limit_display", None)
-            or 20
-        )
-        return int(b_size)
+        # A request parameter can be a list or any text: ignore what is not
+        # a positive number.
+        for key in ("b_size", "limit_display"):
+            b_size = safe_int(getattr(self.request, key, None))
+            if b_size > 0:
+                return b_size
+        return 20
 
     @property
     def b_start(self):
-        b_start = getattr(self.request, "b_start", None) or 0
-        return int(b_start)
+        return max(safe_int(getattr(self.request, "b_start", None)), 0)
 
     def results(self, **kwargs):
         """Return a content listing based result set with contents of the
@@ -77,7 +90,7 @@ class FolderView(BrowserView):
                 sequence.
         """
         # Extra filter
-        kwargs.update(self.request.get("contentFilter", {}))
+        kwargs.update(content_filter(self.request))
         if "object_provides" not in kwargs:  # object_provides is more specific
             kwargs.setdefault("portal_type", self.friendly_types)
         kwargs.setdefault("batch", True)
