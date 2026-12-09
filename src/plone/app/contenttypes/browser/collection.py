@@ -2,6 +2,7 @@ from Acquisition import aq_inner
 from plone.app.contenttypes import _
 from plone.app.contenttypes.behaviors.collection import ICollection
 from plone.app.contenttypes.behaviors.leadimage import ILeadImage
+from plone.app.contenttypes.browser.folder import content_filter
 from plone.app.contenttypes.browser.folder import FolderView
 from plone.app.contenttypes.interfaces import IFolder
 from plone.app.contenttypes.interfaces import IImage
@@ -30,7 +31,7 @@ class CollectionView(FolderView):
                 sequence.
         """
         # Extra filter
-        contentFilter = dict(self.request.get("contentFilter", {}))
+        contentFilter = content_filter(self.request)
         contentFilter.update(kwargs.get("contentFilter", {}))
         kwargs.setdefault("custom_query", contentFilter)
         kwargs.setdefault("batch", True)
