@@ -8,6 +8,25 @@ Changelog
 
 .. towncrier release notes start
 
+6.0.0a2 (2026-12-15)
+--------------------
+
+Bug fixes:
+
+
+- When indexing for ``getIcon``, check that the ``image`` attribute is an image value (``plone.namedfile.interfaces.IImage``).
+  A folderish item with a child with the id ``image`` no longer gets ``getIcon`` set, which broke the navigation portlet and the tabular and album views.
+  This completes the fix from Products.CMFPlone #3916, whose indexer this one overrides.
+  [terapyon] (#3916)
+
+
+Internal:
+
+
+- Update configuration files.
+  [plone devs]
+
+
 6.0.0a1 (2026-09-27)
 --------------------
 
